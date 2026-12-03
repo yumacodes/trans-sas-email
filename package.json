@@ -1,0 +1,28 @@
+{
+  "name": "trans-sas-webmail",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "vite --host 127.0.0.1",
+    "build": "vite build",
+    "preview": "vite preview --host 127.0.0.1",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@upstash/redis": "^1.41.1",
+    "html-to-text": "^10.0.1",
+    "imapflow": "^2.12.2",
+    "lucide-react": "^0.469.0",
+    "nodemailer": "^10.6.3",
+    "postal-mime": "^4.2.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.7.0",
+    "vite": "^6.4.5"
+  }
+}
