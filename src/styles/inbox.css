@@ -29,7 +29,7 @@
 .avatar {
   width: 34px; height: 34px; display: grid; place-items: center; padding: 0;
   border: 0; border-radius: 50%; color: #fff; font-size: .78rem; font-weight: 650; letter-spacing: .02em;
-  background: linear-gradient(135deg, #5b8cff, #7a4dff); box-shadow: 0 0 0 3px var(--canvas);
+  background: var(--blue); box-shadow: 0 0 0 3px var(--canvas);
 }
 button.avatar:hover { box-shadow: 0 0 0 3px var(--canvas), 0 0 0 5px #0b7bff40; }
 .avatar.large { width: 56px; height: 56px; font-size: 1.2rem; box-shadow: none; }
@@ -147,7 +147,7 @@ input[type="checkbox"]:hover { border-color: var(--ink); }
 
 .sender-avatar {
   display: grid; place-items: center; width: 32px; height: 32px; flex: none;
-  border-radius: 50%; color: #fff; background: #5b8cff; font-size: .72rem; font-weight: 650;
+  border-radius: 50%; color: #fff; background: var(--blue); font-size: .72rem; font-weight: 650;
 }
 .tone-1 { background: #1aa37a; }
 .tone-2 { background: #8b5cf6; }
