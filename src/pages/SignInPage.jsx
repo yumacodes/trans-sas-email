@@ -1,13 +1,6 @@
-import { ArrowRight, Eye, EyeOff, LockKeyhole, Paperclip, ShieldCheck, Star } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Brand } from '../components/ui/Brand';
-
-// Decorative only: abstract message cards, no real or sample mail content.
-const previews = [
-  { tone: 0, Icon: Paperclip, widths: [42, 78] },
-  { tone: 2, Icon: Star, widths: [55, 64] },
-  { tone: 1, Icon: ShieldCheck, widths: [36, 82] },
-];
 
 export function SignInPage({ onSignIn, sessionError }) {
   const [showPassword, setShowPassword] = useState(false);
@@ -49,19 +42,11 @@ export function SignInPage({ onSignIn, sessionError }) {
         <Brand />
         <h1>Every message,<br /><span>right on time.</span></h1>
         <p>Trans-SAS staff mail: fast, focused and secure, wherever you work.</p>
-        <div className="mail-stack" aria-hidden="true">
-          {previews.map(({ tone, Icon, widths }, index) => <div className="mail-card" key={index} style={{ '--n': index }}>
-            <span className={`sender-avatar tone-${tone}`}><Icon /></span>
-            <div><b style={{ width: widths[0] + '%' }} /><b style={{ width: widths[1] + '%' }} /></div>
-            <span className="mail-card-new">New</span>
-          </div>)}
-        </div>
       </section>
 
       <section className={'login-card' + (shake ? ' shake' : '')} onAnimationEnd={(event) => { if (event.target === event.currentTarget) setShake(false); }}
         aria-labelledby="login-title">
         <div className="login-card-brand"><Brand /></div>
-        <div className="login-badge" aria-hidden="true"><LockKeyhole /></div>
         <h2 id="login-title">Sign in</h2>
         <>
           <p className="login-sub">Use your Trans-SAS mailbox username and password.</p>
@@ -82,11 +67,11 @@ export function SignInPage({ onSignIn, sessionError }) {
             </div>
             {message && <p className="form-error" role="alert">{message}</p>}
             <button className={'primary login-button' + (busy ? ' busy' : '')} disabled={busy} type="submit">
-              {busy ? <><span className="spinner" aria-hidden="true" /> Signing in…</> : <>Sign in <ArrowRight className="icon arrow" aria-hidden="true" /></>}
+              {busy ? <><span className="spinner" aria-hidden="true" /> Signing in…</> : 'Sign in'}
             </button>
           </form>
         </>
-        <p className="login-foot"><ShieldCheck aria-hidden="true" /> For Trans-SAS staff only</p>
+        <p className="login-foot">For Trans-SAS staff only</p>
       </section>
     </div>
   </main>;

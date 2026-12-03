@@ -1,4 +1,3 @@
-import { Mail } from 'lucide-react';
 import { lazy, Suspense } from 'react';
 import { useSession } from './features/account/useSession';
 
@@ -8,7 +7,7 @@ const SignInPage = lazy(() => import('./pages/SignInPage').then((module) => ({ d
 function Splash() {
   return <main className="splash" role="status">
     <div className="splash-inner">
-      <div className="splash-logo"><Mail aria-hidden="true" /></div>
+      <img className="splash-logo" src="/trans-logo.png" width="209" height="39" alt="Trans-SAS Trading & Mfg. Co. Ltd." />
       <div className="splash-bar" aria-hidden="true" />
       <span>Opening your mailbox…</span>
     </div>
