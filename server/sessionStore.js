@@ -44,16 +44,44 @@ function redisStore(options) {
   };
 }
 
+function seal(key, payload, aad) {
+  const iv = randomBytes(12);
+  const cipher = createCipheriv('aes-256-gcm', key, iv);
+  cipher.setAAD(Buffer.from(aad));
+  const encrypted = Buffer.concat([cipher.update(JSON.stringify(payload)), cipher.final()]);
+  return Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
+}
+
+function open(key, value, aad) {
+  try {
+    const bytes = Buffer.from(value, 'base64url');
+    const decipher = createDecipheriv('aes-256-gcm', key, bytes.subarray(0, 12));
+    decipher.setAAD(Buffer.from(aad));
+    decipher.setAuthTag(bytes.subarray(12, 28));
+    return JSON.parse(Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]).toString('utf8'));
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * With Redis, the cookie holds a random token and the encrypted credentials stay on the
+ * server. Without it, the encrypted credentials travel in the cookie itself (AES-256-GCM
+ * with the server's key, expiry inside), so any server instance can read the session.
+ * A signed-out cookie is cleared from the browser; a copied one still lapses at expiry.
+ */
 export function createSessionStore(config) {
-  const store = config.redis ? redisStore(config.redis) : memoryStore();
+  const shared = Boolean(config.redis);
+  const store = shared ? redisStore(config.redis) : memoryStore();
   const namespace = 'trans-sas-webmail:' + (process.env.VERCEL_ENV ?? 'local') + ':';
   const cookieName = config.development ? 'ts_mail_session' : '__Host-ts_mail_session';
   const tokenKey = (token) => namespace + 'session:' + hash(token);
+  const tokenPattern = shared ? /^[A-Za-z0-9_-]{43}$/ : /^[A-Za-z0-9_-]{40,3000}$/;
 
   function incomingToken(request) {
     const token = request.headers.cookie?.split(';').map((part) => part.trim())
       .find((part) => part.startsWith(cookieName + '='))?.slice(cookieName.length + 1);
-    return /^[A-Za-z0-9_-]{43}$/.test(token ?? '') ? token : null;
+    return tokenPattern.test(token ?? '') ? token : null;
   }
 
   function cookie(token, maxAge) {
@@ -69,36 +97,30 @@ export function createSessionStore(config) {
       if (accountCount > 8) throw new MailError(429, 'Too many sign-in attempts. Try again shortly.');
     },
     async start(request, response, credentials) {
+      if (!shared) {
+        const expiresAt = Date.now() + sessionLifetime * 1000;
+        response.setHeader('Set-Cookie', cookie(seal(config.sessionKey, { credentials, expiresAt }, cookieName), sessionLifetime));
+        return;
+      }
       const token = randomBytes(32).toString('base64url');
-      const iv = randomBytes(12);
-      const cipher = createCipheriv('aes-256-gcm', config.sessionKey, iv);
-      cipher.setAAD(Buffer.from(token));
-      const encrypted = Buffer.concat([cipher.update(JSON.stringify(credentials)), cipher.final()]);
-      const value = Buffer.concat([iv, cipher.getAuthTag(), encrypted]).toString('base64url');
       const previous = incomingToken(request);
       if (previous) await store.remove(tokenKey(previous));
-      await store.put(tokenKey(token), value, sessionLifetime);
+      await store.put(tokenKey(token), seal(config.sessionKey, credentials, token), sessionLifetime);
       response.setHeader('Set-Cookie', cookie(token, sessionLifetime));
     },
     async read(request) {
       const token = incomingToken(request);
       if (!token) return null;
-      const value = await store.get(tokenKey(token));
-      if (!value) return null;
-      try {
-        const bytes = Buffer.from(value, 'base64url');
-        const decipher = createDecipheriv('aes-256-gcm', config.sessionKey, bytes.subarray(0, 12));
-        decipher.setAAD(Buffer.from(token));
-        decipher.setAuthTag(bytes.subarray(12, 28));
-        const decoded = Buffer.concat([decipher.update(bytes.subarray(28)), decipher.final()]);
-        return JSON.parse(decoded.toString('utf8'));
-      } catch {
-        return null;
+      if (!shared) {
+        const session = open(config.sessionKey, token, cookieName);
+        return session && session.expiresAt > Date.now() ? session.credentials : null;
       }
+      const value = await store.get(tokenKey(token));
+      return value ? open(config.sessionKey, value, token) : null;
     },
     async end(request, response) {
       const token = incomingToken(request);
-      if (token) await store.remove(tokenKey(token));
+      if (token && shared) await store.remove(tokenKey(token));
       response.setHeader('Set-Cookie', cookie('', 0));
     },
   };

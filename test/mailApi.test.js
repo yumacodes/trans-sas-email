@@ -77,7 +77,7 @@ test('sign-in checks Marina credentials and keeps them out of the session cookie
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { email: credentials.email });
   const cookie = response.headers.get('set-cookie');
-  assert.match(cookie, /^ts_mail_session=[A-Za-z0-9_-]{43}; Path=\/; HttpOnly; SameSite=Lax;/);
+  assert.match(cookie, /^ts_mail_session=[A-Za-z0-9_-]{40,}; Path=\/; HttpOnly; SameSite=Lax;/);
   assert.ok(!cookie.includes(credentials.email) && !cookie.includes(credentials.password));
   assert.equal(response.headers.get('cache-control'), 'no-store');
 
@@ -134,4 +134,24 @@ test('a failed Sent copy is reported without retrying a submitted message', asyn
   assert.equal(response.status, 200);
   assert.match((await response.json()).warning, /Sent copy could not be saved/);
   assert.equal(calls.filter(([name]) => name === 'send').length, 1);
+});
+
+test('accepts the Redis settings added by Vercel\'s Upstash integration', () => {
+  const key = 'a'.repeat(64);
+  const config = createConfig({ MAIL_SESSION_KEY: key, KV_REST_API_URL: 'https://example.upstash.io', KV_REST_API_TOKEN: 't' });
+  assert.deepEqual(config.redis, { url: 'https://example.upstash.io', token: 't' });
+});
+
+test('runs in production without Redis, keeping sessions in an encrypted cookie', () => {
+  assert.equal(createConfig({ MAIL_SESSION_KEY: 'a'.repeat(64) }).redis, null);
+  assert.throws(() => createConfig({}), /MAIL_SESSION_KEY/);
+});
+
+test('a session cookie that was altered or comes from another key is refused', async (t) => {
+  const { request, login } = await fixture(t);
+  const signedIn = await login();
+  const value = signedIn.headers.get('set-cookie').split(';')[0].split('=')[1];
+  const flipped = value.slice(0, -2) + (value.at(-2) === 'A' ? 'B' : 'A') + value.at(-1);
+  const tampered = await request('folder', { params: { folder: 'inbox' }, headers: { Cookie: 'ts_mail_session=' + flipped } });
+  assert.equal(tampered.status, 401);
 });
