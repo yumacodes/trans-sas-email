@@ -2,17 +2,14 @@ import { ArrowRight, Eye, EyeOff, LockKeyhole, Paperclip, ShieldCheck, Star } fr
 import { useRef, useState } from 'react';
 import { Brand } from '../components/ui/Brand';
 
+// Decorative only: abstract message cards, no real or sample mail content.
 const previews = [
-  { sender: 'Procurement', subject: 'Tender schedule for Friday', time: '13:03', tone: 0, Icon: Paperclip },
-  { sender: 'Ama Mensah', subject: 'Ridge Clinic equipment request', time: '14:29', tone: 2, Icon: Star },
-  { sender: 'Accounts', subject: 'December payment reconciliation', time: '10:42', tone: 1, Icon: ShieldCheck },
+  { tone: 0, Icon: Paperclip, widths: [42, 78] },
+  { tone: 2, Icon: Star, widths: [55, 64] },
+  { tone: 1, Icon: ShieldCheck, widths: [36, 82] },
 ];
 
-function initials(name) {
-  return name.split(/\s+/).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
-}
-
-export function SignInPage({ onEnter, onSignIn, sessionError }) {
+export function SignInPage({ onSignIn, sessionError }) {
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -53,11 +50,10 @@ export function SignInPage({ onEnter, onSignIn, sessionError }) {
         <h1>Every message,<br /><span>right on time.</span></h1>
         <p>Trans-SAS staff mail: fast, focused and secure, wherever you work.</p>
         <div className="mail-stack" aria-hidden="true">
-          {previews.map(({ sender, subject, time, tone, Icon }, index) => <div className="mail-card" key={sender} style={{ '--n': index }}>
-            <span className={`sender-avatar tone-${tone}`}>{initials(sender)}</span>
-            <div><strong>{sender}</strong><span>{subject}</span></div>
-            <time>{time}</time>
-            <Icon className="mail-card-icon" />
+          {previews.map(({ tone, Icon, widths }, index) => <div className="mail-card" key={index} style={{ '--n': index }}>
+            <span className={`sender-avatar tone-${tone}`}><Icon /></span>
+            <div><b style={{ width: widths[0] + '%' }} /><b style={{ width: widths[1] + '%' }} /></div>
+            <span className="mail-card-new">New</span>
           </div>)}
         </div>
       </section>
@@ -66,13 +62,8 @@ export function SignInPage({ onEnter, onSignIn, sessionError }) {
         aria-labelledby="login-title">
         <div className="login-card-brand"><Brand /></div>
         <div className="login-badge" aria-hidden="true"><LockKeyhole /></div>
-        <h2 id="login-title">{onEnter ? 'Welcome' : 'Sign in'}</h2>
-        {onEnter ? <>
-          <p className="login-sub">Explore the Trans-SAS inbox with sample messages.</p>
-          <button className="primary login-button" onClick={onEnter}>
-            Open demo inbox <ArrowRight className="icon arrow" aria-hidden="true" />
-          </button>
-        </> : <>
+        <h2 id="login-title">Sign in</h2>
+        <>
           <p className="login-sub">Use your Trans-SAS mailbox username and password.</p>
           <form className="login-form" onSubmit={submit}>
             <div className="float-field">
@@ -94,7 +85,7 @@ export function SignInPage({ onEnter, onSignIn, sessionError }) {
               {busy ? <><span className="spinner" aria-hidden="true" /> Signing in…</> : <>Sign in <ArrowRight className="icon arrow" aria-hidden="true" /></>}
             </button>
           </form>
-        </>}
+        </>
         <p className="login-foot"><ShieldCheck aria-hidden="true" /> For Trans-SAS staff only</p>
       </section>
     </div>

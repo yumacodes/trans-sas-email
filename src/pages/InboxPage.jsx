@@ -1,19 +1,17 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FolderRail } from '../components/mailbox/FolderRail';
 import { MailHeader } from '../components/mailbox/MailHeader';
 import { MessageList } from '../components/mailbox/MessageList';
-import { ReadingPane } from '../components/mailbox/ReadingPane';
-import { ComposeDialog } from '../components/mailbox/ComposeDialog';
 import { folders } from '../features/mailbox/folders';
-import { useMailbox } from '../features/mailbox/useMailbox';
 import { useLiveMailbox } from '../features/mailbox/useLiveMailbox';
 
-export function InboxPage({ email, onSignIn }) {
-  const demo = useMailbox({ enabled: !email });
+const ReadingPane = lazy(() => import('../components/mailbox/ReadingPane').then((module) => ({ default: module.ReadingPane })));
+const ComposeDialog = lazy(() => import('../components/mailbox/ComposeDialog').then((module) => ({ default: module.ComposeDialog })));
+
+export function InboxPage({ email, onSignOut }) {
   const [folder, setFolder] = useState('inbox');
   const [query, setQuery] = useState('');
   const [unreadOnly, setUnreadOnly] = useState(false);
-  const [page, setPage] = useState(1);
   const [foldersToggled, setFoldersToggled] = useState(false);
   const [compact, setCompact] = useState(() => matchMedia('(max-width: 780px)').matches);
   const [reading, setReading] = useState(null);
@@ -21,21 +19,15 @@ export function InboxPage({ email, onSignIn }) {
   const [compose, setCompose] = useState(null);
   const [notice, setNotice] = useState('');
   const [listRevision, setListRevision] = useState(0);
-  const live = useLiveMailbox({ enabled: Boolean(email), folder, page, query, unreadOnly });
+  const live = useLiveMailbox({ folder, query, unreadOnly });
   const search = useRef(null);
   const workspace = useRef(null);
   const restoreFocus = useRef(null);
   const noticeTimeout = useRef(null);
   const readerRequest = useRef(null);
   const mutating = useRef(false);
-  const normalized = query.trim().toLowerCase();
   const label = folders.find(({ id }) => id === folder).label;
-  const items = email ? live.items : demo.messages.filter((item) =>
-    (folder === 'starred' ? item.starred && item.folder !== 'trash' : item.folder === folder) &&
-    (!unreadOnly || item.unread) &&
-    (!normalized || [item.sender, item.subject, item.body].some((part) => part.toLowerCase().includes(normalized))));
-  const unread = email ? live.unread : demo.messages.filter((item) => item.folder === 'inbox' && item.unread).length;
-  const drafts = email ? live.drafts : demo.messages.filter((item) => item.folder === 'drafts').length;
+  const items = live.items;
   const activeId = reading?.message.id;
 
   useEffect(() => {
@@ -65,7 +57,7 @@ export function InboxPage({ email, onSignIn }) {
     if (activeId !== undefined) {
       workspace.current?.querySelector('[data-back]')?.focus();
     } else if (restoreFocus.current !== null) {
-      workspace.current?.querySelector('[data-message-id="' + restoreFocus.current + '"]')?.focus();
+      workspace.current?.querySelector('[data-message-id="' + CSS.escape(String(restoreFocus.current)) + '"]')?.focus();
       restoreFocus.current = null;
     }
   }, [activeId]);
@@ -81,29 +73,21 @@ export function InboxPage({ email, onSignIn }) {
     setReading(null);
   }
 
-  function changeFolder(value) {
-    setFolder(value);
-    setPage(1);
+  function resetList() {
     clearReader();
-    setUnreadOnly(false);
     setSelected(new Set());
-    if (compact) setFoldersToggled(false);
   }
 
-  function changePage(value) {
-    setPage(value);
-    clearReader();
-    setSelected(new Set());
+  function changeFolder(value) {
+    setFolder(value);
+    setUnreadOnly(false);
+    resetList();
+    if (compact) setFoldersToggled(false);
   }
 
   async function readMessage(message) {
     readerRequest.current?.abort();
     setSelected(new Set());
-    if (!email) {
-      demo.updateMessage(message.id, (item) => ({ ...item, unread: false }));
-      setReading({ message });
-      return;
-    }
     const controller = new AbortController();
     readerRequest.current = controller;
     setReading({ message, loading: true });
@@ -135,30 +119,16 @@ export function InboxPage({ email, onSignIn }) {
   function moveMessages(ids, destination) {
     const success = { trash: 'Moved to Trash', hold: 'Put on hold', inbox: 'Moved to Inbox' };
     return withNotice(async () => {
-      if (email) {
-        const warning = await live.move(ids, destination);
-        flash(warning || success[destination], warning ? 8000 : 2800);
-      } else {
-        if (destination === 'trash') demo.trash(ids);
-        else ids.forEach((id) => demo.updateMessage(id, (item) => ({ ...item, folder: destination })));
-        flash(success[destination]);
-      }
+      const warning = await live.move(ids, destination);
+      flash(warning || success[destination], warning ? 8000 : 2800);
       setSelected(new Set());
       clearReader();
     });
   }
 
   async function saveMessage(value, id, source) {
-    if (email) {
-      const warning = await live.save(value, source);
-      flash(warning || (value.folder === 'sent' ? 'Message sent' : 'Saved to Drafts'), warning ? 10_000 : 2800);
-    } else if (value?.folder === 'sent') {
-      demo.sendPreview(value, id);
-      flash('Saved to demo Sent folder');
-    } else {
-      const persisted = demo.autosave(value, id);
-      if (value) flash(persisted ? 'Draft saved on this device' : 'Draft kept for this session');
-    }
+    const warning = await live.save(value, source);
+    flash(warning || (value.folder === 'sent' ? 'Message sent' : 'Saved to Drafts'), warning ? 10_000 : 2800);
     setCompose(null);
     clearReader();
   }
@@ -174,51 +144,54 @@ export function InboxPage({ email, onSignIn }) {
 
   function star(id) {
     const message = items.find((item) => item.id === id);
-    if (email) return withNotice(() => live.star(message));
-    demo.updateMessage(id, (item) => ({ ...item, starred: !item.starred }));
+    return withNotice(() => live.star(message));
   }
 
-  const foldersOpen = compact ? foldersToggled : !foldersToggled;
   function filter(value) {
     setUnreadOnly(value);
-    changePage(1);
+    resetList();
   }
 
   function refresh() {
-    clearReader();
-    setSelected(new Set());
+    resetList();
     setListRevision((value) => value + 1);
-    if (email) live.refresh();
+    live.refresh();
   }
 
+  const foldersOpen = compact ? foldersToggled : !foldersToggled;
   return <div className={'shell page-enter' + (foldersToggled ? ' folders-toggled' : '')}>
     <MailHeader searchRef={search} query={query} email={email} unreadOnly={unreadOnly} foldersOpen={foldersOpen}
-      onSignIn={email ? () => withNotice(onSignIn) : onSignIn}
+      onSignOut={() => withNotice(onSignOut)}
       onToggleFolders={() => setFoldersToggled((value) => !value)}
-      onQuery={(value) => { setQuery(value); changePage(1); }}
+      onQuery={(value) => { setQuery(value); resetList(); }}
       onFilter={filter}
     />
-    <FolderRail current={folder} unread={unread} drafts={drafts} onFolder={changeFolder} onCompose={() => startCompose()} />
+    <FolderRail current={folder} unread={live.unread} drafts={live.drafts} onFolder={changeFolder} onCompose={() => startCompose()} />
     {compact && foldersOpen && <button className="folder-backdrop" aria-label="Close folders" onClick={() => setFoldersToggled(false)} />}
     <main className="workspace" ref={workspace}>
-      {reading ? <ReadingPane message={reading.message} loading={reading.loading} error={reading.error}
-        onRetry={() => readMessage(reading.message)}
-        onBack={() => { restoreFocus.current = activeId; clearReader(); }}
-        onTrash={() => moveMessages(new Set([activeId]), 'trash')}
-        onHold={() => moveMessages(new Set([activeId]), reading.message.folder === 'hold' ? 'inbox' : 'hold')}
-        onCompose={() => startCompose(reading.message)}
-      /> : <MessageList label={label} items={items} unreadOnly={unreadOnly} selected={selected}
-        loading={email && live.loading} error={email && live.error} onRetry={live.refresh}
-        pagination={email ? { page, hasMore: live.hasMore, change: changePage } : undefined}
-        animationKey={`${folder}-${page}-${unreadOnly}-${listRevision}`}
+      {reading && <Suspense fallback={<section className="reading card" aria-busy="true" />}>
+        <ReadingPane message={reading.message} loading={reading.loading} error={reading.error}
+          onRetry={() => readMessage(reading.message)}
+          onBack={() => { restoreFocus.current = activeId; clearReader(); }}
+          onTrash={() => moveMessages(new Set([activeId]), 'trash')}
+          onHold={() => moveMessages(new Set([activeId]), reading.message.folder === 'hold' ? 'inbox' : 'hold')}
+          onCompose={() => startCompose(reading.message)}
+        />
+      </Suspense>}
+      {/* Kept mounted while a message is open so loaded pages and scroll position survive. */}
+      <MessageList hidden={Boolean(reading)} label={label} items={items} unreadOnly={unreadOnly} selected={selected}
+        loading={live.loading} error={live.error} onRetry={live.refresh}
+        hasMore={live.hasMore} loadingMore={live.loadingMore} moreError={live.moreError} onLoadMore={live.loadMore}
+        animationKey={`${folder}-${unreadOnly}-${listRevision}`}
         onFilter={filter} onRefresh={refresh}
         onSelect={selectMessage} onSelectAll={(event) => setSelected(new Set(event.target.checked ? items.map(({ id }) => id) : []))}
         onStar={star} onOpen={(id) => readMessage(items.find((item) => item.id === id))}
         onTrash={(ids) => moveMessages(ids, 'trash')}
-      />}
+      />
     </main>
     {notice && <div className="notice" role="status" key={notice}>{notice}</div>}
-    {compose && <ComposeDialog session={compose} live={Boolean(email)} onClose={() => setCompose(null)}
-      onAutosave={demo.autosave} onSave={saveMessage} />}
+    {compose && <Suspense fallback={null}>
+      <ComposeDialog session={compose} onClose={() => setCompose(null)} onSave={saveMessage} />
+    </Suspense>}
   </div>;
 }

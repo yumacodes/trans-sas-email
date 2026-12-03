@@ -49,10 +49,11 @@
 }
 .mail-card .sender-avatar { width: 40px; height: 40px; font-size: .8rem; }
 .mail-card div { display: grid; gap: 3px; min-width: 0; }
-.mail-card strong { font-size: .92rem; color: #0f1b2d; }
-.mail-card div span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #5d6b80; font-size: .85rem; }
-.mail-card time { align-self: start; font-size: .75rem; font-weight: 600; color: var(--blue); }
-.mail-card-icon { position: absolute; right: 16px; bottom: 12px; width: 15px; height: 15px; color: #9aa8bb; }
+.mail-card .sender-avatar svg { width: 18px; height: 18px; }
+.mail-card div { gap: 9px; }
+.mail-card b { display: block; height: 9px; border-radius: 6px; background: #1f2d4426; }
+.mail-card b + b { height: 7px; background: #1f2d4414; }
+.mail-card-new { padding: 3px 9px; border-radius: 20px; background: var(--blue-soft); color: var(--blue); font-size: .7rem; font-weight: 700; letter-spacing: .02em; }
 
 /* Form card */
 .login-card {

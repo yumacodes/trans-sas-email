@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import { mailRequest } from './mailApi';
 
-export function useSession(demo) {
+export function useSession() {
   const [account, setAccount] = useState(null);
-  const [loading, setLoading] = useState(!demo);
+  const [loading, setLoading] = useState(true);
   const [sessionError, setSessionError] = useState('');
 
   useEffect(() => {
-    if (demo) return;
     const controller = new AbortController();
     function expire() {
       setAccount(null);
@@ -26,7 +25,7 @@ export function useSession(demo) {
       controller.abort();
       window.removeEventListener('webmail-session-expired', expire);
     };
-  }, [demo]);
+  }, []);
 
   async function signIn(email, password) {
     setSessionError('');

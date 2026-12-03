@@ -23,9 +23,9 @@ Open the URL printed by Vite and sign in with an existing `@trans-sas.com`
 mailbox. Use the mailbox password you set in Marina. Local Vite sessions use an
 in-memory store when Redis is absent.
 
-Open `/?demo=1` for a separate sample inbox, or `/?demo=1&login=1` for its
-sign-in preview. Only demo drafts autosave in browser storage. In a live
-mailbox, use **Save draft** to save to Marina. Inbound attachments up to 4 MiB
+Messages always come from the signed-in Marina mailbox over IMAP and are sent
+over SMTP; there is no sample data. Folders load 40 messages at a time and fetch
+the next page as you scroll. Use **Save draft** to save a draft to Marina. Inbound attachments up to 4 MiB
 can be downloaded. For larger messages or to send attachments, use Marina
 webmail.
 
@@ -35,8 +35,7 @@ Run `npm test` to check the API with simulated IMAP and SMTP responses.
 
 - `src/pages` contains the inbox and sign-in screens.
 - `src/components` contains shared controls and mailbox UI.
-- `src/features/mailbox` handles demo mailbox state and draft storage.
-- `src/jobs` contains the browser draft autosave job.
+- `src/features/mailbox` loads folders page by page and runs mailbox actions.
 - `src/styles` contains shared styles and styles for each screen.
 - `server` contains Marina IMAP and SMTP access, session storage, and the mail API.
 - `api/mail.js` is the Vercel entry point.

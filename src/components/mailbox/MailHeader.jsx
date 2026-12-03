@@ -1,15 +1,15 @@
-import { LogIn, LogOut, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
+import { LogOut, Menu, Search, SlidersHorizontal, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Brand } from '../ui/Brand';
 import { IconButton } from '../ui/IconButton';
 
 function initials(email) {
-  const name = (email || 'Trans SAS').split('@')[0].replace(/[^a-z0-9]+/gi, ' ').trim();
+  const name = email.split('@')[0].replace(/[^a-z0-9]+/gi, ' ').trim();
   const parts = name.split(/\s+/);
   return ((parts[0]?.[0] || 'T') + (parts[1]?.[0] || parts[0]?.[1] || '')).toUpperCase();
 }
 
-export function MailHeader({ searchRef, query, email, unreadOnly, foldersOpen, onToggleFolders, onQuery, onFilter, onSignIn }) {
+export function MailHeader({ searchRef, query, email, unreadOnly, foldersOpen, onToggleFolders, onQuery, onFilter, onSignOut }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menu = useRef(null);
 
@@ -46,11 +46,11 @@ export function MailHeader({ searchRef, query, email, unreadOnly, foldersOpen, o
       {menuOpen && <div className="account-menu" role="menu">
         <div className="account-menu-head">
           <span className="avatar large" aria-hidden="true">{initials(email)}</span>
-          <strong>{email ? 'Marina mailbox' : 'Demo mailbox'}</strong>
-          <span title={email}>{email || 'admin@trans-sas.com'}</span>
+          <strong>Marina mailbox</strong>
+          <span title={email}>{email}</span>
         </div>
-        <button role="menuitem" className="account-menu-item" onClick={() => { setMenuOpen(false); onSignIn(); }}>
-          {email ? <><LogOut className="icon" aria-hidden="true" /> Sign out</> : <><LogIn className="icon" aria-hidden="true" /> Open sign-in screen</>}
+        <button role="menuitem" className="account-menu-item" onClick={() => { setMenuOpen(false); onSignOut(); }}>
+          <LogOut className="icon" aria-hidden="true" /> Sign out
         </button>
       </div>}
     </div>

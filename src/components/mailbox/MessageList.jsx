@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Inbox, RefreshCw, Star, Trash2 } from 'lucide-react';
+import { Inbox, RefreshCw, Star, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { IconButton } from '../ui/IconButton';
 import { SenderAvatar } from './SenderAvatar';
@@ -14,13 +14,27 @@ function SkeletonRows() {
   </div>;
 }
 
-export function MessageList({ label, items, unreadOnly, selected, animationKey, onFilter, onSelect, onSelectAll, onStar, onOpen, onTrash, onRefresh, pagination, loading, error, onRetry }) {
+export function MessageList({ hidden, label, items, unreadOnly, selected, animationKey, onFilter, onSelect, onSelectAll, onStar, onOpen, onTrash, onRefresh,
+  hasMore, loadingMore, moreError, onLoadMore, loading, error, onRetry }) {
   const selectAll = useRef(null);
+  const scroller = useRef(null);
+  const sentinel = useRef(null);
   const [spinning, setSpinning] = useState(false);
   const allSelected = items.length > 0 && items.every(({ id }) => selected.has(id));
   useEffect(() => {
     selectAll.current.indeterminate = selected.size > 0 && !allSelected;
   }, [allSelected, selected]);
+
+  // Fetch the next page once the end of the list comes within ~2 screens.
+  useEffect(() => {
+    const target = sentinel.current;
+    if (!target || hidden || loading || error || !hasMore || moreError) return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((entry) => entry.isIntersecting)) onLoadMore();
+    }, { root: scroller.current, rootMargin: '0px 0px 600px 0px' });
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [hidden, loading, error, hasMore, moreError, loadingMore, items.length, onLoadMore]);
 
   function refresh() {
     setSpinning(true);
@@ -28,7 +42,7 @@ export function MessageList({ label, items, unreadOnly, selected, animationKey, 
   }
 
   const count = items.length;
-  return <section className="inbox card" aria-label={label}>
+  return <section className="inbox card" aria-label={label} hidden={hidden}>
     <h1 className="sr-only">{label}</h1>
     <div className="toolbar list-toolbar">
       <span className="checkbox-wrap">
@@ -48,14 +62,10 @@ export function MessageList({ label, items, unreadOnly, selected, animationKey, 
           </div>
         </div>}
       <div className="list-meta">
-        {!loading && <span>{pagination ? `Page ${pagination.page}` : `${count.toLocaleString()} ${count === 1 ? 'message' : 'messages'}`}</span>}
-        {pagination && <>
-          <IconButton label="Previous page" icon={ChevronLeft} disabled={loading || pagination.page === 1} onClick={() => pagination.change(pagination.page - 1)} />
-          <IconButton label="Next page" icon={ChevronRight} disabled={loading || !pagination.hasMore} onClick={() => pagination.change(pagination.page + 1)} />
-        </>}
+        {!loading && !error && <span>{count.toLocaleString()}{hasMore ? '+' : ''} {count === 1 ? 'message' : 'messages'}</span>}
       </div>
     </div>
-    <div className="message-list" key={animationKey}>
+    <div className="message-list" key={animationKey} ref={scroller}>
       {loading && <SkeletonRows />}
       {error && <div className="mail-status">
         <p role="alert">{error}</p><button className="subtle" onClick={onRetry}>Try again</button>
@@ -86,6 +96,12 @@ export function MessageList({ label, items, unreadOnly, selected, animationKey, 
           <IconButton label={'Move ' + (message.subject || 'message') + ' to trash'} icon={Trash2} onClick={() => onTrash(new Set([message.id]))} />
         </div>}
       </div>)}
+      {!loading && !error && items.length > 0 && <div className="list-end" ref={sentinel}>
+        {loadingMore ? <span className="loading-more" role="status"><span className="spinner" aria-hidden="true" /> Loading more messages…</span>
+          : moreError ? <span className="loading-more" role="alert">{moreError} <button className="subtle" onClick={onLoadMore}>Try again</button></span>
+          : hasMore ? <button className="subtle" onClick={onLoadMore}>Load more</button>
+          : items.length > 20 && <span className="loading-more">You're all caught up</span>}
+      </div>}
     </div>
   </section>;
 }
