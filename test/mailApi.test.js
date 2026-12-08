@@ -142,6 +142,16 @@ test('accepts the Redis settings added by Vercel\'s Upstash integration', () => 
   assert.deepEqual(config.redis, { url: 'https://example.upstash.io', token: 't' });
 });
 
+test('an expired Marina certificate is reported as not sent, with no Sent copy', async (t) => {
+  const expired = Object.assign(new Error('certificate has expired'), { code: 'ESOCKET' });
+  const { request, login, calls } = await fixture(t, { deliver: async () => { throw expired; } });
+  await login();
+  const response = await request('send', { body: { address: 'recipient@example.com', subject: 'Quote', body: 'Hello' } });
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /expired security certificate, so this message was not sent/);
+  assert.equal(calls.filter(([name]) => name === 'append').length, 0);
+});
+
 test('runs in production without Redis, keeping sessions in an encrypted cookie', () => {
   assert.equal(createConfig({ MAIL_SESSION_KEY: 'a'.repeat(64) }).redis, null);
   assert.throws(() => createConfig({}), /MAIL_SESSION_KEY/);

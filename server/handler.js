@@ -167,6 +167,10 @@ export function createMailHandler(config, {
           result = await deliver(config, credentials, fields.recipients, raw);
         } catch (error) {
           if (error.code === 'EAUTH') throw new MailError(502, 'Marina rejected the outgoing mail sign-in. Check the mailbox settings.');
+          // The TLS handshake fails before anything is submitted, so the message was not sent.
+          if (/certificate|self[- ]signed/i.test(error.message ?? '') || /^(CERT_|ERR_TLS_CERT)/.test(error.code ?? '')) {
+            throw new MailError(502, "Marina's outgoing mail server has an invalid or expired security certificate, so this message was not sent. Try again once Marina has fixed it.");
+          }
           if (error.responseCode >= 400) throw new MailError(502, 'Marina did not accept this message. Check the addresses and try again.');
           throw new MailError(502, 'Marina did not confirm delivery. Check your mailbox before sending again.');
         }
